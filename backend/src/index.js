@@ -5,7 +5,7 @@ const { Pool } = require('pg');
 const bcrypt = require('bcryptjs');
 const jwt = require('jsonwebtoken');
 const { v4: uuidv4 } = require('uuid');
-const Anthropic = require('@anthropic-ai/sdk');
+
 
 const app = express();
 const PORT = process.env.PORT || 3001;
@@ -14,7 +14,6 @@ app.use(cors({ origin: process.env.FRONTEND_URL || 'http://localhost:3000' }));
 app.use(express.json());
 
 const pool = new Pool({ connectionString: process.env.DATABASE_URL });
-const anthropic = new Anthropic({ apiKey: process.env.ANTHROPIC_API_KEY });
 const JWT_SECRET = process.env.JWT_SECRET || 'kiwi-secret-change-in-production';
 
 // ── DB setup ──────────────────────────────────────────────
@@ -177,14 +176,20 @@ app.post('/api/chat', auth, async (req, res) => {
   try {
     const messages = [...(history || []), { role: 'user', content: message }];
 
-    const response = await anthropic.messages.create({
-      model: 'claude-sonnet-4-20250514',
-      max_tokens: 300,
-      system,
-      messages,
+    const orRes = await fetch("https://openrouter.ai/api/v1/chat/completions", {
+      method: "POST",
+      headers: {
+        "Authorization": `Bearer ${process.env.OPENROUTER_API_KEY}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify({
+        model: "meta-llama/llama-3.1-8b-instruct:free",
+        max_tokens: 300,
+        messages: [{ role: "system", content: system }, ...messages],
+      }),
     });
-
-    const reply = response.content[0].text;
+    const orData = await orRes.json();
+    const reply = orData.choices[0].message.content;
 
     await pool.query(
       'INSERT INTO conversations (user_id, role, content) VALUES ($1, $2, $3)',

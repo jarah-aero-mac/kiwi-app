@@ -32,7 +32,7 @@ export function AuthProvider({ children }) {
   };
 
   const api = async (path, options = {}) => {
-    const res = await fetch(`/api${path}`, {
+    const res = await fetch(`https://kiwi-app-6jud.onrender.com/api${path}`, {    const res = await fetch(`/api${path}`, {
       ...options,
       headers: {
         'Content-Type': 'application/json',
